@@ -46,6 +46,7 @@ The CLI binary name used throughout this documentation is `mmdb-cli`.
   - [Create a Custom MMDB from Scratch](./mmdb-cli/guides/create-custom-mmdb)
   - [Modify a GeoIP Database](./mmdb-cli/guides/modify-geoip-database)
   - [JSONPath output format and filtering](./mmdb-cli/guides/jsonpath)
+  - [Run with Docker](./mmdb-cli/guides/run-with-docker)
 - Commands:
   - [Metadata](./mmdb-cli/commands/metadata)
   - [Inspect](./mmdb-cli/commands/inspect)
