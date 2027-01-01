@@ -1,4 +1,4 @@
-FROM --platform=${BUILDPLATFORM} golang:1.26-alpine AS build
+FROM --platform=${BUILDPLATFORM} golang:1.27-alpine AS build
 
 # Provided automatically by buildx for each target in the manifest list
 ARG TARGETOS
