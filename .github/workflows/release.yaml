@@ -5,26 +5,50 @@ on:
     tags:
       - "v*.*.*"
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   Release:
+    if: github.ref_type == 'tag' && !github.event.deleted
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify release tag
+        shell: bash
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Release requires a version tag."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+            echo "::error::Release tag must point to a commit on main."
+            exit 1
+          fi
 
       - name: Set up Go 1.27.x
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version: '1.27'
+          cache: false
 
       - name: Store GPG private key in a file
+        shell: bash
+        env:
+          GPG_PRIVATE_KEY_BASE64: ${{ secrets.GPG_PRIVATE_KEY }}
         run: |
-          echo ${{ secrets.GPG_PRIVATE_KEY }} | base64 --decode > /tmp/GPG_PRIVATE_KEY.gpg
+          umask 077
+          key_dir="$(mktemp -d "$RUNNER_TEMP/mmdb-signing.XXXXXXXX")"
+          key_path="$key_dir/private-key.gpg"
+          printf 'GPG_PRIVATE_KEY_PATH=%s\n' "$key_path" >> "$GITHUB_ENV"
+          printf '%s' "${GPG_PRIVATE_KEY_BASE64:?Missing release signing key}" | base64 --decode > "$key_path"
+          test -s "$key_path"
 
       - name: Import GPG key
         uses: crazy-max/ghaction-import-gpg@2dc316deee8e90f13e1a351ab510b4d5bc0c82cd # v7.0.0
@@ -36,16 +60,16 @@ jobs:
         uses: goreleaser/goreleaser-action@f06c13b6b1a9625abc9e6e439d9c05a8f2190e94 # v7.2.3
         with:
           distribution: goreleaser
-          version: '~> v2'
+          version: 'v2.19.0'
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GPG_FINGERPRINT: ${{ secrets.GPG_FINGERPRINT }}
-          GPG_PRIVATE_KEY_PATH: /tmp/GPG_PRIVATE_KEY.gpg
           NFPM_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
 
       - name: Remove GPG private key file
-        if: always()
+        if: always() && env.GPG_PRIVATE_KEY_PATH != ''
         run: |
-          rm -rf /tmp/GPG_PRIVATE_KEY.gpg
+          rm -f -- "$GPG_PRIVATE_KEY_PATH"
+          rmdir -- "$(dirname -- "$GPG_PRIVATE_KEY_PATH")"

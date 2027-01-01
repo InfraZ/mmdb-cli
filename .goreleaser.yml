@@ -65,7 +65,7 @@ homebrew_casks:
       email: packages@infraz.io
       signing:
         enabled: true
-        key: /tmp/GPG_PRIVATE_KEY.gpg
+        key: "{{ .Env.GPG_PRIVATE_KEY_PATH }}"
         program: gpg2
         format: openpgp
     commit_msg_template: "Brew cask update for {{ .ProjectName }} version {{ .Tag }}"
